@@ -2,7 +2,7 @@
 // @name         Search Google Maps Back
 // @name:fr      Retour de Google Maps Dans Recherche
 // @namespace    http://tampermonkey.net/
-// @version      202507131
+// @version      202602181
 // @description  This script bring google maps button back, makes search maps (big/mini and micro one) clickable and adds Open in Maps button back. It might not work anymore in a few months and need an update so feel free to update it whenever you want, I'll try to do it whenever I can.
 // @description:fr Ce script remet le bouton google maps, rend les cartes de recherche (grandes/mini et micro) cliquables et ajoute le bouton Open in Maps (Ouvrir sur Maps) aux grandes cartes. Il se peut qu'il ne fonctionne plus dans quelques mois et qu'une mise à jour soit nécessaire, alors n'hésitez pas à le mettre à jour quand vous le souhaitez, pour ma part je le ferai dès que possible.
 // @author       Mimouy | Mimo (Mohamed) Bouyakhlef : https://github.com/mimouy
@@ -100,7 +100,7 @@
                 // ...existing code for single <a> (clone and modify)...
                 const clonedAElement = aElements[0].cloneNode(true);
                 if (clonedAElement.href.includes("maps/dir/")) {
-                    clonedAElement.href = `https://www.google.com/maps/dir//${searchQuery}`;
+                    clonedAElement.href = mapsLink;
                 }
                 aElements[0].parentNode.insertBefore(clonedAElement, aElements[0].nextSibling);
                 const m0MNmcSpan = clonedAElement.querySelector(".m0MNmc");
@@ -126,53 +126,32 @@
     }
 
     function addMapsButton() {
-        if (addedButton) {
-            return null;
-        }
-
-        // Find the tab bar container
-        const tabsContainer = document.querySelector(".beZ0tf.O1uzAe");
-        const searchQuery = new URLSearchParams(window.location.search).get(
-            "q"
-        );
+        const searchQuery = new URLSearchParams(window.location.search).get("q");
         const mapsLink = `https://www.google.com/maps?q=${searchQuery}`;
+        const tabsContainer = document.querySelector('div[role="navigation"] div[role="list"]') ||
+            document.querySelector(".MUFPAc") || document.querySelector(".nfdoRb") ||
+            document.querySelector(".T47uwc") || document.querySelector(".NZmxZe") ||
+            document.querySelector(".crJ18e") || document.querySelector(".beZ0tf.O1uzAe");
 
-        if (tabsContainer) {
-            // Prüfe, ob Maps-Button schon existiert
-            let hasMaps = false;
-            tabsContainer.querySelectorAll("a.C6AK7c").forEach((a) => {
-                if (a.href.includes("google.com/maps")) hasMaps = true;
-            });
-            if (!hasMaps) {
-                // Erstelle neuen Button
-                const listItem = document.createElement("div");
-                listItem.setAttribute("role", "listitem");
-
-                const mapsA = document.createElement("a");
-                mapsA.className = "C6AK7c";
-                mapsA.href = mapsLink;
-                mapsA.setAttribute("jsname", "pxBnId");
-
-                const innerDiv = document.createElement("div");
-                innerDiv.setAttribute("jsname", "xBNgKe");
-                innerDiv.className = "mXwfNd";
-
-                const span = document.createElement("span");
-                span.className = "R1QWuf";
-                span.textContent = "Maps";
-
-                innerDiv.appendChild(span);
-                mapsA.appendChild(innerDiv);
-                listItem.appendChild(mapsA);
-
-                // Add the Maps button after the "All" tab (second position)
-                const allItems = tabsContainer.querySelector(
-                    'div[role="listitem"]'
-                );
-                if (allItems && allItems.nextSibling) {
-                    tabsContainer.insertBefore(listItem, allItems.nextSibling);
+        if (tabsContainer && searchQuery && !tabsContainer.querySelector(".gmaps-tab-custom") &&
+            !tabsContainer.querySelector('a[href*="google.com/maps"]')) {
+            const tabLink = tabsContainer.querySelector("a.nPDzT") ||
+                tabsContainer.querySelector('a[href*="tbm="]') || tabsContainer.querySelector("a");
+            const listItem = tabLink && (tabLink.closest('[role="listitem"]') || tabLink.parentElement);
+            if (listItem) {
+                const mapsItem = listItem.cloneNode(true);
+                mapsItem.classList.add("gmaps-tab-custom");
+                const mapsA = mapsItem.querySelector("a") || mapsItem;
+                mapsA.href = `https://www.google.com/maps/search/${encodeURIComponent(searchQuery)}`;
+                const label = mapsItem.querySelector(".YmvwI") || mapsItem.querySelector(".R1QWuf") ||
+                    mapsItem.querySelector("[aria-label]") || mapsItem.querySelector("span");
+                if (label) label.textContent = "Maps";
+                const allTab = tabsContainer.querySelector('[aria-current="page"]')?.closest('[role="listitem"]') ||
+                    tabsContainer.querySelector('[role="listitem"]') || tabsContainer.firstElementChild;
+                if (allTab && allTab.parentNode === tabsContainer) {
+                    tabsContainer.insertBefore(mapsItem, allTab.nextSibling);
                 } else {
-                    tabsContainer.appendChild(listItem);
+                    tabsContainer.appendChild(mapsItem);
                 }
             }
         }
@@ -207,7 +186,6 @@
                     newMapImage.href = mapsLink;
                     //Replace old image by the new (link) one
                     parent.replaceChild(newMapImage, targetElement);
-                    addedButton = true;
                 }
             } else {
                 //
@@ -235,7 +213,6 @@
                     //Micro map is not a link (do not have a href)
 
                     microTargetElement.href = mapsLink;
-                    addedButton = true;
 
                     // Create the Zoom icon div
                     const newDiv = document.createElement("div");
@@ -362,7 +339,6 @@
                         svgDiv.innerHTML = "";
                         svgDiv.appendChild(svgElement);
                     }
-                    addedButton = true;
                 }
             } else {
                 //No direction link found ?
